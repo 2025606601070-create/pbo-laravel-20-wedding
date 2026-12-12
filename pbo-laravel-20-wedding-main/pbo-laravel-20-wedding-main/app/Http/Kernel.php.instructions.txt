@@ -1,0 +1,2 @@
+Tambahkan alias middleware berikut ke $routeMiddleware pada app/Http/Kernel.php Laravel:
+'admin' => \App\Http\Middleware\AdminMiddleware::class,

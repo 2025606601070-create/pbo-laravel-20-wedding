@@ -14,4 +14,14 @@ class WeddingBooking
 
     public function getEventDate(): string { return $this->eventDate; }
     public function getTotalPrice(): float { return $this->totalPrice; }
+
+    public function getMinimumDeposit(float $percentage = 0.30): float
+    {
+        return $this->totalPrice * $percentage;
+    }
+
+    public function getRemainingBalance(float $deposit): float
+    {
+        return max(0, $this->totalPrice - $deposit);
+    }
 }

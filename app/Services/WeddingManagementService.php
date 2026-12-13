@@ -14,7 +14,14 @@ class WeddingManagementService
             return DB::transaction(function () use ($data) {
                 $package = \App\Models\WeddingPackage::findOrFail($data['wedding_package_id']);
                 $deposit = (float) ($data['deposit'] ?? 0);
-                $minimum = WeddingRules::minimumDeposit((float) $package->price);
+                $bookingDomain = new WeddingBooking(
+                    (string) $data['event_date'],
+                    (float) $data['total_price']
+                );
+                $minimum = max(
+                    WeddingRules::minimumDeposit((float) $package->price),
+                    $bookingDomain->getMinimumDeposit()
+                );
 
                 if ($deposit < $minimum) {
                     throw new InvalidWeddingBookingException(

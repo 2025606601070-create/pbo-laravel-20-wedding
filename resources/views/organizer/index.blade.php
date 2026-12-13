@@ -1,13 +1,35 @@
 @extends('layouts.app')
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4"><div><div class="gold small fw-bold">DATA MANAGEMENT</div><h2 class="serif">{{ $title }}</h2></div></div>
-<div class="row g-3"><div class="col-lg-4"><div class="card p-3"><h5 class="serif mb-3">Tambah Data</h5><form method="POST" action="{{ route('manage.store',$entity) }}">@csrf
-@foreach($fields as $field=>$label)<div class="mb-2"><label class="form-label small">{{ $label }}</label>
-@if(in_array($field,['description','notes']))<textarea class="form-control" name="{{ $field }}" rows="2">{{ old($field) }}</textarea>
-@elseif(in_array($field,['event_date','payment_date','due_date']))<input class="form-control" type="date" name="{{ $field }}" value="{{ old($field) }}">
-@elseif($field==='is_completed')<select class="form-select" name="{{ $field }}"><option value="0">Belum</option><option value="1">Selesai</option></select>
-@else<input class="form-control" name="{{ $field }}" value="{{ old($field) }}" @if(in_array($field,['price','total_price','deposit','amount','guest_count','capacity','couple_id','wedding_package_id','booking_id'])) type="number" step="any" @endif @if(in_array($field,['bride_name','groom_name','name','category','title','venue','method','price','total_price','amount'])) required @endif>@endif
-</div>@endforeach
-@if($errors->any())<div class="alert alert-danger small">{{ $errors->first() }}</div>@endif<button class="btn btn-gold w-100 mt-2">Simpan Data</button></form></div></div>
-<div class="col-lg-8"><div class="card p-3"><form class="d-flex gap-2 mb-3"><input class="form-control" name="q" value="{{ request('q') }}" placeholder="Cari data..."><button class="btn btn-outline-secondary">Cari</button></form><div class="table-responsive"><table class="table align-middle"><thead><tr>@foreach($fields as $label)<th>{{ $label }}</th>@endforeach<th>Aksi</th></tr></thead><tbody>@forelse($items as $item)<tr>@foreach($fields as $field=>$label)<td>{{ \Illuminate\Support\Str::limit((string)($item->$field ?? '-'),28) }}</td>@endforeach<td><a class="btn btn-sm btn-outline-secondary mb-1" href="{{ route('manage.edit',[$entity,$item->id]) }}">Edit</a> <form class="d-inline" method="POST" action="{{ route('manage.destroy',[$entity,$item->id]) }}" onsubmit="return confirm('Hapus data ini?')">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Hapus</button></form></td></tr>@empty<tr><td colspan="{{ count($fields)+1 }}" class="text-center muted">Belum ada data.</td></tr>@endforelse</tbody></table></div>{{ $items->links() }}</div></div></div>
+<div class="mb-4">
+    <div class="gold small fw-bold">DATA MANAGEMENT</div>
+    <h2 class="serif">Edit {{ $title }}</h2>
+    <p class="muted">Perbarui informasi lalu simpan perubahan.</p>
+</div>
+<div class="card p-4" style="max-width:760px">
+    <form method="POST" action="{{ route('manage.update', [$entity, $item->id]) }}">
+        @csrf
+        @method('PUT')
+        @foreach($fields as $field => $label)
+            <div class="mb-3">
+                <label class="form-label">{{ $label }}</label>
+                @if(in_array($field, ['description', 'notes']))
+                    <textarea class="form-control" name="{{ $field }}" rows="3">{{ old($field, $item->$field) }}</textarea>
+                @elseif(in_array($field, ['event_date', 'payment_date', 'due_date']))
+                    <input class="form-control" type="date" name="{{ $field }}" value="{{ old($field, optional($item->$field)->format('Y-m-d') ?? $item->$field) }}">
+                @elseif($field === 'is_completed')
+                    <select class="form-select" name="{{ $field }}">
+                        <option value="0" @selected(!old($field, $item->$field))>Belum selesai</option>
+                        <option value="1" @selected((bool)old($field, $item->$field))>Selesai</option>
+                    </select>
+                @else
+                    <input class="form-control" name="{{ $field }}" value="{{ old($field, $item->$field) }}"
+                        @if(in_array($field, ['price','total_price','deposit','amount','guest_count','capacity','couple_id','wedding_package_id','booking_id'])) type="number" step="any" @endif>
+                @endif
+                @error($field)<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+            </div>
+        @endforeach
+        <button class="btn btn-gold">Simpan Perubahan</button>
+        <a href="{{ route('manage.index', $entity) }}" class="btn btn-outline-secondary">Batal</a>
+    </form>
+</div>
 @endsection

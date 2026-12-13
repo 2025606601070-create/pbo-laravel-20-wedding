@@ -6,9 +6,9 @@ Aplikasi Laravel untuk mengelola layanan wedding organizer: data calon pengantin
 
 ## Identitas Mahasiswa
 
-- Nama: **[ISI NAMA LENGKAP]**
-- NPM: **[ISI NPM]**
-- Kelas: **[ISI KELAS]**
+- Nama: **Nurul Afifah**
+- NPM: **2025606601070**
+- Kelas: **3 B**
 - Nomor urut/tema: **20 — Wedding Organizer** (pastikan sesuai pembagian resmi dosen).
 
 ## Teknologi
@@ -139,6 +139,6 @@ Jalankan `git add` dan `git commit` terpisah setelah setiap bagian benar-benar s
 - [ ] Unggah video ke YouTube dan isi tautannya di bawah.
 - [ ] Pastikan repository GitHub dapat diakses dosen.
 
-Link repository: **[ISI URL REPOSITORY GITHUB]**
+Link repository: ** https://github.com/2025606601070-create/pbo-laravel-20-wedding.git **
 
 Link video YouTube: **[ISI URL VIDEO DEMONSTRASI]**

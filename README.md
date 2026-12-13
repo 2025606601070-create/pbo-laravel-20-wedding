@@ -1,74 +1,144 @@
-# NURFIF.W.O — Wedding Organizer & Vendor Management System
+# NURFIF.W.O — Wedding Organizer & Vendor Management
 
-Aplikasi manajemen wedding organizer untuk project PBO Laravel 1–14.
-Admin aplikasi: **NURUL AFIFAH**.
+Aplikasi Laravel untuk mengelola layanan wedding organizer: data calon pengantin, paket pernikahan, vendor, booking acara, checklist persiapan, dan pembayaran. Fitur khas aplikasi adalah **checklist persiapan pernikahan per booking** serta aturan minimal DP 30% melalui service/domain logic.
+
+> Repository ini berisi struktur project Laravel 9. Folder `vendor/`, file `.env`, dan `composer.lock` tidak disertakan; dependensi akan dipasang di komputer pengguna dengan Composer.
+
+## Identitas Mahasiswa
+
+- Nama: **[ISI NAMA LENGKAP]**
+- NPM: **[ISI NPM]**
+- Kelas: **[ISI KELAS]**
+- Nomor urut/tema: **20 — Wedding Organizer** (pastikan sesuai pembagian resmi dosen).
 
 ## Teknologi
-- PHP 8.0+
+
+- PHP 8.0 atau lebih baru yang kompatibel dengan Laravel 9
 - Laravel 9.x
-- MySQL / MariaDB
-- Bootstrap 5 (CDN)
+- MySQL/MariaDB (XAMPP)
+- Bootstrap 5 melalui CDN
 
-> Paket ini adalah source-code overlay. Buat project Laravel 9 terlebih dahulu, lalu salin folder `app`, `database`, `resources`, `routes`, dan `tests` dari paket ini ke project Laravel tersebut.
+## Fitur
 
-## Instalasi XAMPP (PHP 8.0.30)
-Laravel 9 dipilih agar sesuai dengan PHP 8.0.30 yang terdeteksi pada XAMPP sebelumnya.
-1. Jalankan Apache dan MySQL dari XAMPP.
-2. Buka terminal pada `C:\xampp\htdocs`.
-3. Buat project: `composer create-project laravel/laravel:^9.0 nurfif-wo`
-4. Salin isi folder paket ini ke folder `nurfif-wo`, setujui penggabungan folder.
-5. Buka `app/Http/Kernel.php`, tambahkan alias `'admin' => \\App\\Http\\Middleware\\AdminMiddleware::class,` ke array `$routeMiddleware` (contoh ada di `app/Http/Kernel.php.instructions.txt`).
-6. Buat database MySQL bernama `nurfif_wo`.
-7. Atur `.env`: `DB_DATABASE=nurfif_wo`, `DB_USERNAME=root`, `DB_PASSWORD=`.
-8. Jalankan
+1. Login dan logout.
+2. Role `Admin` dan `User`; pengelolaan data dibatasi untuk Admin.
+3. Dashboard ringkasan jumlah calon pengantin, paket, vendor, booking, checklist selesai, dan pembayaran terverifikasi.
+4. CRUD enam entitas: calon pengantin, paket, vendor, booking, checklist acara, pembayaran.
+5. Database tujuh tabel domain ditambah tabel bawaan Laravel.
+6. Validasi form dan aturan bisnis minimal DP 30% dari harga paket.
+7. Pencarian data melalui kolom pencarian pada halaman pengelolaan.
+8. Laporan pembayaran dan total pembayaran terverifikasi.
+9. UI responsif berbasis Bootstrap.
+10. Fitur pembeda: checklist persiapan pernikahan yang terhubung ke booking dan dapat ditandai selesai.
+
+## Pemetaan 14 Materi PBO
+
+| Materi | Implementasi | Lokasi |
+|---|---|---|
+| 1–2 Class & Object | `CoupleProfile`, `WeddingBooking`, `PaymentRecord`, `VendorProfile`, `ChecklistTask`, `WeddingPackage` | `app/Domain/Wedding/` |
+| 3 Property & Method | Atribut dan method domain | `app/Domain/Wedding/*.php` |
+| 4 Constructor & Destructor | `CoupleProfile::__construct()` dan `__destruct()` | `app/Domain/Wedding/CoupleProfile.php` |
+| 5 Encapsulation | Properti `private`/`protected` dan getter/setter | `app/Domain/Wedding/` |
+| 6 Inheritance | `IntimateWedding` dan `GrandBallroomWedding` mewarisi `WeddingPackage` | `app/Domain/Wedding/` |
+| 7 Polymorphism | Kedua child class meng-override `calculateBasePrice()` | `app/Domain/Wedding/` |
+| 8 Abstraction | `WeddingPackage` adalah abstract class | `app/Domain/Wedding/WeddingPackage.php` |
+| 9 Interface | `ChecklistTask implements ChecklistInterface` | `app/Interfaces/ChecklistInterface.php`, `app/Domain/Wedding/ChecklistTask.php` |
+| 10 Static, Final, Trait | `WeddingRules::minimumDeposit()`, method `final getName()`, trait `FormatsRupiah` | `app/Support/WeddingRules.php`, `app/Domain/Wedding/WeddingPackage.php`, `app/Traits/FormatsRupiah.php` |
+| 11 Exception Handling | `InvalidWeddingBookingException`, `try-catch` pada service/controller | `app/Exceptions/InvalidWeddingBookingException.php`, `app/Services/WeddingManagementService.php` |
+| 12 Relasi objek & DB | Eloquent `hasMany`, `belongsTo`, `belongsToMany` | `app/Models/` dan `database/migrations/` |
+| 13 MVC & Service Layer | Route → Controller → Service/domain → Model → Blade | `routes/web.php`, `app/Http/Controllers/`, `app/Services/`, `app/Models/`, `resources/views/` |
+| 14 Testing & Publikasi | Test, README, commit Git bertahap, screenshot dan video demo | `tests/`, repository GitHub, bagian publikasi di bawah |
+
+## Struktur database
+
+Tabel domain:
+- `couples`
+- `wedding_packages`
+- `vendors`
+- `bookings`
+- `booking_vendor` (pivot many-to-many)
+- `event_tasks`
+- `payments`
+
+Relasi inti:
+- Couple `hasMany` Booking; Booking `belongsTo` Couple.
+- WeddingPackage `hasMany` Booking; Booking `belongsTo` WeddingPackage.
+- Booking `hasMany` EventTask dan Payment.
+- Booking `belongsToMany` Vendor melalui `booking_vendor`.
+
+## Instalasi pada XAMPP (Windows)
+
+1. Pastikan PHP CLI yang dipakai Composer adalah PHP 8.0+ dan cocok dengan Laravel 9. Cek dengan `php -v`.
+2. Jalankan Apache dan MySQL dari XAMPP.
+3. Ekstrak ZIP ke `C:\\xampp\\htdocs\\REPOpbo` (atau clone repository GitHub), lalu buka terminal pada folder project tersebut.
+4. Pasang dependensi:
    ```bash
    composer install
+   ```
+5. Buat database MySQL bernama `nurfif_wo` melalui phpMyAdmin.
+6. Salin `.env.example` menjadi `.env` jika belum dibuat Composer, lalu atur:
+   ```env
+   APP_NAME="NURFIF W.O"
+   APP_URL=http://127.0.0.1:8000
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=nurfif_wo
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
+7. Jalankan:
+   ```bash
    php artisan key:generate
+   php artisan config:clear
    php artisan migrate --seed
    php artisan serve
    ```
-9. Buka `http://127.0.0.1:8000`.
+8. Buka `http://127.0.0.1:8000/login`.
 
-## Akun awal
-- Admin: `admin@nurfifwo.test`
-- Password: `password`
-- Nama admin: **NURUL AFIFAH**
+Jika ada error versi PHP, pastikan `where php` menunjuk ke versi XAMPP yang benar dan Composer memakai versi yang sama. Project ini tidak menyertakan `vendor/`; Composer wajib dijalankan sebelum `php artisan`.
 
-Segera ganti password setelah login. Akun User dapat dibuat melalui registrasi yang dapat ditambahkan sesuai kebutuhan kelas.
+## Akun demo hasil seeder
 
-## Fitur
-- Login/logout dan role Admin/User.
-- Dashboard statistik.
-- CRUD calon pengantin, paket, vendor, booking, checklist, dan pembayaran.
-- Relasi Eloquent, pencarian/filter, laporan pembayaran.
-- Fitur khas: checklist persiapan pernikahan berdasarkan booking.
-- Validasi input dan custom business exception.
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@nurfifwo.test` | `password` |
+| User | `user@nurfifwo.test` | `password` |
 
-## Pemetaan 14 Materi PBO
-| Materi | Implementasi |
-|---|---|
-| Class & Object | `app/Domain/Wedding/CoupleProfile.php`, `WeddingBooking.php`, `PaymentRecord.php`, `VendorProfile.php`, `ChecklistTask.php` |
-| Property & Method | Property dan method pada seluruh class domain |
-| Constructor & Destructor | `CoupleProfile::__construct()` dan `__destruct()` |
-| Encapsulation | Property private/protected + getter/setter |
-| Inheritance | `WeddingPackage` diturunkan ke `IntimateWedding` dan `GrandBallroomWedding` |
-| Polymorphism | Override `calculateBasePrice()` pada kedua child class |
-| Abstraction | `WeddingPackage` abstract |
-| Interface | `ChecklistInterface` diimplementasikan `ChecklistTask` |
-| Static, Final, Trait | `WeddingRules::minimumDeposit()`, `final` method, `Has rupiah formatting` trait |
-| Exception | `InvalidWeddingBookingException` dan try-catch pada service |
-| Relasi objek & DB | Model Eloquent pada `app/Models` dan migration |
-| MVC & Service Layer | `OrganizerController`, `WeddingManagementService`, routes, models, views |
-| Testing | `tests/Feature/WeddingDashboardTest.php` |
-| Publikasi | README, GitHub, commit bertahap, video demo (dikerjakan mahasiswa) |
+Ganti password demo sebelum aplikasi dipublikasikan. Jangan gunakan kredensial demo untuk server publik.
 
-## Struktur database
-`users`, `couples`, `wedding_packages`, `vendors`, `bookings`, `event_tasks`, `payments`.
-Relasi utama: Couple hasMany Booking; WeddingPackage hasMany Booking; Booking hasMany EventTask dan Payment; Vendor belongsToMany Booking.
+## Pengujian
 
-## GitHub 
-Nama repository: `pbo-laravel-20-wedding`.
+Jalankan:
+```bash
+php artisan test
+```
+Lakukan pengujian manual juga untuk login/logout, akses Admin vs User, CRUD keenam entitas, validasi DP, pencarian, checklist, dan laporan. Simpan screenshot hasil aktual ke folder `docs/screenshots/`. Jangan memasukkan screenshot contoh yang tidak berasal dari aplikasi yang benar-benar berjalan.
 
+## GitHub dan publikasi
 
-## Catatan pengembangan
-Paket ini merupakan fondasi project praktikum. Uji semua alur di komputer sendiri, lengkapi screenshot, identitas NPM/kelas, link video YouTube, dan sesuaikan tampilan serta kebutuhan  sebelum publikasi.
+Nama repository mengikuti format dosen, misalnya `pbo-laravel-20-wedding`. Repository ini memiliki riwayat commit awal. Lanjutkan commit secara bertahap sesuai progres praktikum yang benar-benar dikerjakan; **jangan membuat commit mundur/palsu untuk mengesankan pekerjaan dilakukan pada tanggal sebelumnya**.
+
+Contoh commit berikutnya:
+```bash
+git add .
+git commit -m "praktikum: lengkapi autentikasi dan role"
+git commit -m "praktikum: implementasi domain PBO"
+git commit -m "praktikum: tambah service dan aturan DP"
+git commit -m "praktikum: lengkapi CRUD dan laporan"
+git commit -m "praktikum: dokumentasi dan pengujian"
+git push origin main
+```
+Jalankan `git add` dan `git commit` terpisah setelah setiap bagian benar-benar selesai; contoh di atas adalah pola pesan, bukan instruksi membuat commit kosong.
+
+### Bukti yang wajib dilengkapi mahasiswa sebelum pengumpulan
+
+- [ ] Isi nama, NPM, kelas, dan pastikan nomor tema sesuai pembagian dosen.
+- [ ] Tambahkan screenshot aplikasi berjalan ke `docs/screenshots/` dan tautkan pada README.
+- [ ] Rekam video demonstrasi login, role, fitur CRUD, relasi, fitur checklist, laporan, serta penjelasan 14 materi PBO.
+- [ ] Unggah video ke YouTube dan isi tautannya di bawah.
+- [ ] Pastikan repository GitHub dapat diakses dosen.
+
+Link repository: **[ISI URL REPOSITORY GITHUB]**
+
+Link video YouTube: **[ISI URL VIDEO DEMONSTRASI]**

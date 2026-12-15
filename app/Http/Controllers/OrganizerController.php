@@ -15,16 +15,33 @@ class OrganizerController extends Controller
   'tasks'=>[EventTask::class,'Checklist Acara',['booking_id'=>'ID Booking','title'=>'Nama Tugas','due_date'=>'Batas Waktu','is_completed'=>'Selesai (1/0)','notes'=>'Catatan']],
   'payments'=>[Payment::class,'Pembayaran',['booking_id'=>'ID Booking','amount'=>'Jumlah','payment_date'=>'Tanggal Bayar','method'=>'Metode','status'=>'Status','reference'=>'Referensi']],
  ];
- public function dashboard(){
-  return view('dashboard',[
-   'couples'=>auth()->user()->isAdmin()?Couple::count():Couple::where('email',auth()->user()->email)->count(),
-   'packages'=>WeddingPackage::count(),'vendors'=>Vendor::count(),
-   'bookings'=>auth()->user()->isAdmin()?Booking::count():Booking::whereHas('couple',fn($q)=>$q->where('email',auth()->user()->email))->count(),
-   'tasksDone'=>auth()->user()->isAdmin()?EventTask::where('is_completed',true)->count():0,
-   'revenue'=>auth()->user()->isAdmin()?Payment::where('status','Terverifikasi')->sum('amount'):Payment::whereHas('booking.couple',fn($q)=>$q->where('email',auth()->user()->email))->where('status','Terverifikasi')->sum('amount'),
-   'latest'=>Booking::with(['couple','weddingPackage'])->when(!auth()->user()->isAdmin(),fn($q)=>$q->whereHas('couple',fn($c)=>$c->where('email',auth()->user()->email)))->latest()->take(5)->get()
-  ]);
- }
+public function dashboard()
+{
+    $user = auth()->user();
+    $isAdmin = $user->isAdmin();
+
+    $bookingQuery = Booking::with(['couple', 'weddingPackage'])
+        ->when(!$isAdmin, fn ($q) => $q->whereHas('couple', fn ($c) => $c->where('email', $user->email)));
+
+    $paymentQuery = Payment::with(['booking.couple', 'booking.weddingPackage'])
+        ->when(!$isAdmin, fn ($q) => $q->whereHas('booking.couple', fn ($c) => $c->where('email', $user->email)));
+
+    return view('dashboard', [
+        'couples'         => $isAdmin ? Couple::count() : Couple::where('email', $user->email)->count(),
+        'packagesCount'   => WeddingPackage::count(),
+        'vendorsCount'    => Vendor::count(),
+        'bookingsCount'   => (clone $bookingQuery)->count(),
+        'tasksDone'       => $isAdmin ? EventTask::where('is_completed', true)->count() : 0,
+        'revenue'         => (clone $paymentQuery)->where('status', 'Terverifikasi')->sum('amount'),
+        'latest'          => (clone $bookingQuery)->latest()->take(5)->get(),
+
+        // Data khusus 4 bagian dashboard
+        'packages'        => WeddingPackage::orderBy('price')->take(6)->get(),
+        'vendors'         => Vendor::orderBy('name')->take(6)->get(),
+        'bookingsList'    => (clone $bookingQuery)->latest()->take(6)->get(),
+        'paymentsList'    => (clone $paymentQuery)->latest()->take(6)->get(),
+    ]);
+}
  public function index(Request $request,string $entity){
   abort_unless(isset($this->map[$entity]),404);
   [$class,$title,$fields]=$this->map[$entity];

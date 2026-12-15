@@ -9,7 +9,7 @@ Aplikasi Laravel untuk mengelola layanan wedding organizer: data calon pengantin
 - Nama: **Nurul Afifah**
 - NPM: **2025606601070**
 - Kelas: **3 B**
-- Nomor urut/tema: **20 — Wedding Organizer** (pastikan sesuai pembagian resmi dosen).
+- Nomor urut/tema: **20 — Wedding Organizer** 
 
 ## Teknologi
 

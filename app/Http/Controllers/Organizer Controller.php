@@ -17,10 +17,12 @@ class OrganizerController extends Controller
  ];
  public function dashboard(){
   return view('dashboard',[
-   'couples'=>Couple::count(),'packages'=>WeddingPackage::count(),'vendors'=>Vendor::count(),
-   'bookings'=>Booking::count(),'tasksDone'=>EventTask::where('is_completed',true)->count(),
-   'revenue'=>Payment::where('status','Terverifikasi')->sum('amount'),
-   'latest'=>Booking::with(['couple','weddingPackage'])->latest()->take(5)->get()
+   'couples'=>auth()->user()->isAdmin()?Couple::count():Couple::where('email',auth()->user()->email)->count(),
+   'packages'=>WeddingPackage::count(),'vendors'=>Vendor::count(),
+   'bookings'=>auth()->user()->isAdmin()?Booking::count():Booking::whereHas('couple',fn($q)=>$q->where('email',auth()->user()->email))->count(),
+   'tasksDone'=>auth()->user()->isAdmin()?EventTask::where('is_completed',true)->count():0,
+   'revenue'=>auth()->user()->isAdmin()?Payment::where('status','Terverifikasi')->sum('amount'):Payment::whereHas('booking.couple',fn($q)=>$q->where('email',auth()->user()->email))->where('status','Terverifikasi')->sum('amount'),
+   'latest'=>Booking::with(['couple','weddingPackage'])->when(!auth()->user()->isAdmin(),fn($q)=>$q->whereHas('couple',fn($c)=>$c->where('email',auth()->user()->email)))->latest()->take(5)->get()
   ]);
  }
  public function index(Request $request,string $entity){
@@ -61,8 +63,10 @@ class OrganizerController extends Controller
   $rules=[];
   foreach(array_keys($fields) as $field) {
    $rules[$field]=in_array($field,['price','total_price','deposit','amount'])?'required|numeric|min:0':
-    (in_array($field,['couple_id','wedding_package_id','booking_id'])?'required|integer':
-    (in_array($field,['event_date','payment_date','due_date'])?'nullable|date':'nullable'));
+    ($field==='couple_id'?'required|exists:couples,id':
+    ($field==='wedding_package_id'?'required|exists:wedding_packages,id':
+    ($field==='booking_id'?'required|exists:bookings,id':
+    (in_array($field,['event_date','payment_date','due_date'])?'nullable|date':'nullable'))));
   }
   $data=$request->validate($rules);
   $class::findOrFail($id)->update($data);
@@ -72,6 +76,35 @@ class OrganizerController extends Controller
   abort_unless(isset($this->map[$entity]),404);
   [$class]=$this->map[$entity]; $class::findOrFail($id)->delete();
   return back()->with('success','Data berhasil dihapus.');
+ }
+ public function userPackages(){
+  $items=WeddingPackage::orderBy('price')->paginate(12);
+  return view('consumer.catalog', ['title'=>'Paket Pernikahan','items'=>$items,'type'=>'packages']);
+ }
+ public function userVendors(){
+  $items=Vendor::orderBy('name')->paginate(12);
+  return view('consumer.catalog', ['title'=>'Vendor Rekanan','items'=>$items,'type'=>'vendors']);
+ }
+ public function userPayments(){
+  $email=auth()->user()->email;
+  $payments=Payment::with('booking.couple','booking.weddingPackage')
+   ->whereHas('booking.couple',fn($q)=>$q->where('email',$email))->latest()->paginate(10);
+  $bookings=Booking::with('weddingPackage')->whereHas('couple',fn($q)=>$q->where('email',$email))->latest()->get();
+  return view('consumer.payments',compact('payments','bookings'));
+ }
+ public function submitPayment(Request $request){
+  $data=$request->validate([
+   'booking_id'=>'required|integer|exists:bookings,id',
+   'amount'=>'required|numeric|min:1',
+   'payment_date'=>'required|date',
+   'method'=>'required|string|max:80',
+   'reference'=>'nullable|string|max:150'
+  ]);
+  $owned=Booking::where('id',$data['booking_id'])->whereHas('couple',fn($q)=>$q->where('email',auth()->user()->email))->exists();
+  abort_unless($owned,403,'Pembayaran hanya dapat diajukan untuk booking milik akun Anda.');
+  $data['status']='Menunggu';
+  Payment::create($data);
+  return back()->with('success','Pengajuan pembayaran berhasil dikirim dan menunggu verifikasi admin.');
  }
  public function reports(){
   $payments=Payment::with('booking.couple')->latest()->paginate(15);

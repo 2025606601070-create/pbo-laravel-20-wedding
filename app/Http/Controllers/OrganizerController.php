@@ -27,21 +27,22 @@ public function dashboard()
         ->when(!$isAdmin, fn ($q) => $q->whereHas('booking.couple', fn ($c) => $c->where('email', $user->email)));
 
     return view('dashboard', [
-        'couples'         => $isAdmin ? Couple::count() : Couple::where('email', $user->email)->count(),
-        'packagesCount'   => WeddingPackage::count(),
-        'vendorsCount'    => Vendor::count(),
-        'bookingsCount'   => (clone $bookingQuery)->count(),
-        'tasksDone'       => $isAdmin ? EventTask::where('is_completed', true)->count() : 0,
-        'revenue'         => (clone $paymentQuery)->where('status', 'Terverifikasi')->sum('amount'),
-        'latest'          => (clone $bookingQuery)->latest()->take(5)->get(),
+        'couples'        => $isAdmin ? Couple::count() : Couple::where('email', $user->email)->count(),
+        'packages'       => WeddingPackage::count(),
+        'vendors'        => Vendor::count(),
+        'bookings'       => (clone $bookingQuery)->count(),
+        'tasksDone'      => $isAdmin ? EventTask::where('is_completed', true)->count() : 0,
+        'revenue'        => (clone $paymentQuery)->where('status', 'Terverifikasi')->sum('amount'),
+        'latest'         => (clone $bookingQuery)->latest()->take(5)->get(),
 
-        // Data khusus 4 bagian dashboard
-        'packages'        => WeddingPackage::orderBy('price')->take(6)->get(),
-        'vendors'         => Vendor::orderBy('name')->take(6)->get(),
-        'bookingsList'    => (clone $bookingQuery)->latest()->take(6)->get(),
-        'paymentsList'    => (clone $paymentQuery)->latest()->take(6)->get(),
+        // Tambahan koleksi untuk 4 bagian dashboard
+        'packageList'    => WeddingPackage::orderBy('price')->take(6)->get(),
+        'vendorList'     => Vendor::orderBy('name')->take(6)->get(),
+        'bookingList'    => (clone $bookingQuery)->latest()->take(6)->get(),
+        'paymentList'    => (clone $paymentQuery)->latest()->take(6)->get(),
     ]);
 }
+
  public function index(Request $request,string $entity){
   abort_unless(isset($this->map[$entity]),404);
   [$class,$title,$fields]=$this->map[$entity];

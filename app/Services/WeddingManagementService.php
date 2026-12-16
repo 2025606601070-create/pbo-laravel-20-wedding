@@ -1,6 +1,7 @@
 <?php
 namespace App\Services;
 
+use App\Domain\Wedding\WeddingBooking;
 use App\Exceptions\InvalidWeddingBookingException;
 use App\Models\Booking;
 use App\Support\WeddingRules;

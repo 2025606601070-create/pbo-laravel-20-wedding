@@ -1,6 +1,122 @@
 @extends('layouts.app')
 @section('content')
-<div class="mb-4"><div class="gold small fw-bold">AREA KONSUMEN</div><h2 class="serif">Pembayaran Saya</h2><p class="muted">Anda hanya dapat melihat dan mengajukan pembayaran untuk booking yang terdaftar menggunakan email akun ini.</p></div>
-<div class="row g-3"><div class="col-lg-5"><div class="card p-4"><h5 class="serif mb-3">Ajukan Pembayaran</h5>@if($bookings->isEmpty())<div class="alert alert-info mb-0">Belum ada booking yang terhubung dengan email akun Anda. Hubungi admin untuk menghubungkan data booking.</div>@else<form method="POST" action="{{ route('user.payments.store') }}">@csrf<div class="mb-3"><label class="form-label">Booking</label><select class="form-select" name="booking_id" required><option value="">Pilih booking</option>@foreach($bookings as $booking)<option value="{{ $booking->id }}">#{{ $booking->id }} - {{ $booking->weddingPackage->name ?? 'Paket' }} ({{ $booking->event_date->format('d/m/Y') }})</option>@endforeach</select></div><div class="mb-3"><label class="form-label">Jumlah Pembayaran (Rp)</label><input class="form-control" type="number" name="amount" min="1" step="1" required></div><div class="mb-3"><label class="form-label">Tanggal Pembayaran</label><input class="form-control" type="date" name="payment_date" value="{{ date('Y-m-d') }}" required></div><div class="mb-3"><label class="form-label">Metode Pembayaran</label><select class="form-select" name="method" required><option value="">Pilih metode</option><option>Transfer Bank</option><option>Virtual Account</option><option>QRIS</option><option>Tunai</option></select></div><div class="mb-3"><label class="form-label">Nomor Referensi (opsional)</label><input class="form-control" name="reference" maxlength="150"></div><button class="btn btn-gold w-100">Kirim Pengajuan</button></form>@endif</div></div>
-<div class="col-lg-7"><div class="card p-4"><h5 class="serif mb-3">Riwayat Pembayaran</h5><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Booking</th><th>Tanggal</th><th>Jumlah</th><th>Metode</th><th>Status</th></tr></thead><tbody>@forelse($payments as $payment)<tr><td>#{{ $payment->booking_id }}</td><td>{{ $payment->payment_date->format('d/m/Y') }}</td><td>Rp {{ number_format($payment->amount,0,',','.') }}</td><td>{{ $payment->method }}</td><td><span class="badge {{ $payment->status==='Terverifikasi'?'text-bg-success':($payment->status==='Ditolak'?'text-bg-danger':'text-bg-warning') }}">{{ $payment->status }}</span></td></tr>@empty<tr><td colspan="5" class="text-center muted">Belum ada riwayat pembayaran.</td></tr>@endforelse</tbody></table></div>{{ $payments->links() }}</div></div></div>
+<div class="mb-4">
+  <div class="gold small fw-bold">AREA KONSUMEN</div>
+  <h2 class="serif">Pembayaran Saya</h2>
+  <p class="muted">Anda hanya dapat melihat dan mengajukan pembayaran untuk booking yang terdaftar menggunakan email akun ini.</p>
+</div>
+
+@if(session('success'))
+  <div class="alert alert-success">{{ session('success') }}</div>
+@endif
+
+@if($errors->any())
+  <div class="alert alert-danger">
+    <ul class="mb-0">
+      @foreach($errors->all() as $error)
+        <li>{{ $error }}</li>
+      @endforeach
+    </ul>
+  </div>
+@endif
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card p-4">
+      <h5 class="serif mb-3">Ajukan Pembayaran</h5>
+      @if($bookings->isEmpty())
+        <div class="alert alert-info mb-0">
+          Belum ada booking yang terhubung dengan email akun Anda. Silakan buat pesanan di menu <strong>Paket Pernikahan</strong> atau <strong>Vendor Rekanan</strong> terlebih dahulu.
+        </div>
+      @else
+        <form method="POST" action="{{ route('user.payments.submit') }}">
+          @csrf
+          <div class="mb-3">
+            <label class="form-label">Booking</label>
+            <select class="form-select" name="booking_id" required>
+              <option value="">Pilih booking</option>
+              @foreach($bookings as $booking)
+                @php
+                  $eventDateFormatted = $booking->event_date
+                    ? \Carbon\Carbon::parse($booking->event_date)->format('d/m/Y')
+                    : '-';
+                @endphp
+                <option value="{{ $booking->id }}" @selected(old('booking_id') == $booking->id)>
+                  #{{ $booking->id }} - {{ $booking->weddingPackage->name ?? 'Paket' }} ({{ $eventDateFormatted }})
+                </option>
+              @endforeach
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Jumlah Pembayaran (Rp)</label>
+            <input class="form-control" type="number" name="amount" min="1" step="1" value="{{ old('amount') }}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Tanggal Pembayaran</label>
+            <input class="form-control" type="date" name="payment_date" value="{{ old('payment_date', date('Y-m-d')) }}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Metode Pembayaran</label>
+            <select class="form-select" name="method" required>
+              <option value="">Pilih metode</option>
+              <option value="Transfer Bank" @selected(old('method') === 'Transfer Bank')>Transfer Bank</option>
+              <option value="Virtual Account" @selected(old('method') === 'Virtual Account')>Virtual Account</option>
+              <option value="QRIS" @selected(old('method') === 'QRIS')>QRIS</option>
+              <option value="Tunai" @selected(old('method') === 'Tunai')>Tunai</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Nomor Referensi (opsional)</label>
+            <input class="form-control" name="reference" maxlength="150" value="{{ old('reference') }}">
+          </div>
+          <button type="submit" class="btn btn-gold w-100">Kirim Pengajuan</button>
+        </form>
+      @endif
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card p-4">
+      <h5 class="serif mb-3">Riwayat Pembayaran</h5>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr>
+              <th>Booking</th>
+              <th>Tanggal</th>
+              <th>Jumlah</th>
+              <th>Metode</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @forelse($payments as $payment)
+              @php
+                $payDateFormatted = $payment->payment_date
+                  ? \Carbon\Carbon::parse($payment->payment_date)->format('d/m/Y')
+                  : '-';
+              @endphp
+              <tr>
+                <td>#{{ $payment->booking_id }}</td>
+                <td>{{ $payDateFormatted }}</td>
+                <td>Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                <td>{{ $payment->method }}</td>
+                <td>
+                  <span class="badge {{ $payment->status==='Terverifikasi'?'text-bg-success':($payment->status==='Ditolak'?'text-bg-danger':'text-bg-warning') }}">
+                    {{ $payment->status }}
+                  </span>
+                </td>
+              </tr>
+            @empty
+              <tr>
+                <td colspan="5" class="text-center muted">Belum ada riwayat pembayaran.</td>
+              </tr>
+            @endforelse
+          </tbody>
+        </table>
+      </div>
+      {{ $payments->links() }}
+    </div>
+  </div>
+</div>
 @endsection

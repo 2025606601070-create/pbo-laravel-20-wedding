@@ -160,9 +160,10 @@ class OrganizerController extends Controller
    'guest_count'        => 'required|integer|min:1',
    'total_price'        => 'required|numeric|min:0',
    'deposit'            => 'nullable|numeric|min:0',
+   'payment_plan'       => 'required|in:dp,lunas',
    'notes'              => 'nullable|string|max:1000',
    // Opsional: jika user langsung bayar saat membuat pesanan
-   'pay_now_amount'     => 'nullable|numeric|min:1',
+   'pay_now_amount'     => 'required|numeric|min:1',
    'payment_method'     => 'nullable|string|max:80',
    'payment_reference'  => 'nullable|string|max:150',
   ]);
@@ -195,6 +196,16 @@ class OrganizerController extends Controller
    $noteParts[] = $validated['notes'];
   }
 
+  $packagePrice = (float) WeddingPackage::findOrFail($packageId)->price;
+  $minimumDp = round(max($packagePrice, (float) $validated['total_price']) * 0.30, 2);
+  $payAmount = (float) $validated['pay_now_amount'];
+  if ($validated['payment_plan'] === 'dp' && ($payAmount < $minimumDp || $payAmount >= (float) $validated['total_price'])) {
+   return back()->withErrors(['pay_now_amount' => 'Pembayaran DP harus minimal 30% (Rp ' . number_format($minimumDp, 0, ',', '.') . ') dan kurang dari total harga.'])->withInput();
+  }
+  if ($validated['payment_plan'] === 'lunas' && $payAmount < (float) $validated['total_price']) {
+   return back()->withErrors(['pay_now_amount' => 'Untuk pilihan bayar lunas, nominal harus sama dengan atau melebihi total harga.'])->withInput();
+  }
+
   $bookingPayload = [
    'couple_id'          => $couple->id,
    'wedding_package_id' => $packageId,
@@ -202,7 +213,7 @@ class OrganizerController extends Controller
    'venue'              => $validated['venue'],
    'guest_count'        => $validated['guest_count'],
    'total_price'        => $validated['total_price'],
-   'deposit'            => $validated['deposit'] ?? 0,
+   'deposit'            => $validated['payment_plan'] === 'lunas' ? $validated['total_price'] : $minimumDp,
    'status'             => 'Menunggu',
    'notes'              => implode(' | ', $noteParts) ?: null,
   ];
@@ -236,12 +247,33 @@ class OrganizerController extends Controller
    ->latest()
    ->paginate(10);
 
-  $bookings = Booking::with('weddingPackage')
+  $bookings = Booking::with(['weddingPackage', 'payments'])
    ->whereHas('couple', fn ($q) => $q->where('email', $email))
    ->latest()
    ->get();
 
-  return view('consumer.payments', compact('payments', 'bookings'));
+  $celebratePayment = false;
+  foreach ($bookings as $booking) {
+   $key = 'celebrated_booking_' . $booking->id;
+   if ($booking->status === 'Lunas' && !session()->get($key, false)) {
+    $celebratePayment = true;
+    session()->put($key, true);
+    break;
+   }
+  }
+  return view('consumer.payments', compact('payments', 'bookings', 'celebratePayment'));
+ }
+
+ public function cancelBooking(Booking $booking)
+ {
+  $owned = $booking->couple()->where('email', auth()->user()->email)->exists();
+  abort_unless($owned, 403, 'Pesanan ini bukan milik akun Anda.');
+  if (in_array($booking->status, ['Lunas', 'Dibatalkan'])) {
+   return back()->withErrors(['booking' => 'Pesanan lunas atau sudah dibatalkan tidak dapat dibatalkan melalui menu ini.']);
+  }
+  $booking->update(['status' => 'Dibatalkan']);
+  $booking->payments()->where('status', 'Menunggu')->update(['status' => 'Ditolak']);
+  return back()->with('success', 'Pesanan berhasil dibatalkan. Silakan hubungi admin terkait pembayaran yang sudah diverifikasi.');
  }
 
  public function submitPayment(Request $request)
@@ -254,11 +286,19 @@ class OrganizerController extends Controller
    'reference'    => 'nullable|string|max:150',
   ]);
 
-  $owned = Booking::where('id', $data['booking_id'])
+  $booking = Booking::with('weddingPackage')->where('id', $data['booking_id'])
    ->whereHas('couple', fn ($q) => $q->where('email', auth()->user()->email))
-   ->exists();
-
-  abort_unless($owned, 403, 'Pembayaran hanya dapat diajukan untuk booking milik akun Anda.');
+   ->first();
+  abort_unless($booking, 403, 'Pembayaran hanya dapat diajukan untuk booking milik akun Anda.');
+  if (in_array($booking->status, ['Dibatalkan', 'Lunas'])) {
+   return back()->withErrors(['booking_id' => 'Pesanan dibatalkan atau sudah lunas, pembayaran tidak dapat ditambahkan.'])->withInput();
+  }
+  $alreadySubmitted = (float) Payment::where('booking_id', $booking->id)
+   ->whereIn('status', ['Menunggu', 'Terverifikasi'])->sum('amount');
+  $minimumDp = round(max((float) ($booking->weddingPackage->price ?? 0), (float) $booking->total_price) * 0.30, 2);
+  if ($alreadySubmitted + (float) $data['amount'] < $minimumDp) {
+   return back()->withErrors(['amount' => 'Total pembayaran minimal DP 30% yaitu Rp ' . number_format($minimumDp, 0, ',', '.') . '.'])->withInput();
+  }
 
   $data['status'] = 'Menunggu';
   Payment::create($data);
@@ -269,20 +309,19 @@ class OrganizerController extends Controller
  public function verifyPayment(Payment $payment)
  {
   $payment->update(['status' => 'Terverifikasi']);
-
+  $becamePaid = false;
   if ($payment->booking) {
-   $totalPaid = Payment::where('booking_id', $payment->booking_id)
-    ->where('status', 'Terverifikasi')
-    ->sum('amount');
-
-   if ($payment->booking->total_price > 0 && $totalPaid >= $payment->booking->total_price) {
-    $payment->booking->update(['status' => 'Lunas']);
-   } elseif (in_array($payment->booking->status, ['Menunggu', 'Pending', 'Belum Bayar', null, ''])) {
-    $payment->booking->update(['status' => 'Terkonfirmasi']);
+   $booking = $payment->booking;
+   $totalPaid = Payment::where('booking_id', $payment->booking_id)->where('status', 'Terverifikasi')->sum('amount');
+   if ($booking->total_price > 0 && $totalPaid >= $booking->total_price) {
+    $becamePaid = $booking->status !== 'Lunas';
+    $booking->update(['status' => 'Lunas']);
+   } elseif (!in_array($booking->status, ['Dibatalkan', 'Lunas'])) {
+    $booking->update(['status' => 'Terkonfirmasi']);
    }
   }
-
-  return back()->with('success', 'Pembayaran berhasil diverifikasi.');
+  $response = back()->with('success', 'Pembayaran berhasil diverifikasi.');
+  return $becamePaid ? $response->with('payment_completed', true) : $response;
  }
 
  public function rejectPayment(Payment $payment)

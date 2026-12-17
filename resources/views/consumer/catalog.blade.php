@@ -126,8 +126,11 @@
         <input type="number" step="0.01" min="0" name="total_price" id="total_price" class="form-control" value="{{ old('total_price', 0) }}" required>
       </div>
       <div class="col-md-3">
-        <label class="form-label">Rencana DP (Rp)</label>
-        <input type="number" step="0.01" min="0" name="deposit" class="form-control" value="{{ old('deposit', 0) }}">
+        <label class="form-label">Pilihan Pembayaran</label>
+        <select name="payment_plan" id="payment_plan" class="form-select" required>
+          <option value="dp" @selected(old('payment_plan', 'dp') === 'dp')>Bayar DP (minimal 30%)</option>
+          <option value="lunas" @selected(old('payment_plan') === 'lunas')>Bayar Lunas</option>
+        </select>
       </div>
 
       <div class="col-12">
@@ -136,11 +139,11 @@
       </div>
 
       <div class="col-12"><hr class="my-1"></div>
-      <div class="col-12"><div class="small fw-bold gold">BAYAR SEKARANG (OPSIONAL — BISA JUGA DIBAYAR DI HALAMAN PEMBAYARAN SAYA)</div></div>
+      <div class="col-12"><div class="small fw-bold gold">PEMBAYARAN AWAL — WAJIB DIPILIH</div><small class="muted">DP minimal 30% dari total harga. Jika memilih lunas, pembayaran minimal sebesar total harga. Kelebihan pembayaran akan tercatat sebagai pembayaran lebih.</small></div>
 
       <div class="col-md-4">
-        <label class="form-label">Nominal Pembayaran Awal (Rp)</label>
-        <input type="number" step="0.01" min="1" name="pay_now_amount" class="form-control" value="{{ old('pay_now_amount') }}" placeholder="Contoh: 10000000">
+        <label class="form-label">Nominal Pembayaran (Rp)</label>
+        <input type="number" step="0.01" min="1" name="pay_now_amount" id="pay_now_amount" class="form-control" value="{{ old('pay_now_amount') }}" placeholder="Masukkan nominal sesuai pilihan" required>
       </div>
       <div class="col-md-4">
         <label class="form-label">Metode Pembayaran</label>
@@ -179,7 +182,19 @@ document.querySelectorAll('.pilih-item-btn').forEach(btn => {
     }
 
     document.getElementById('form-pemesanan-card').scrollIntoView({ behavior: 'smooth' });
+    updatePaymentHint();
   });
 });
+const planSelect = document.getElementById('payment_plan');
+const amountInput = document.getElementById('pay_now_amount');
+function updatePaymentHint() {
+  const total = Number(document.getElementById('total_price').value || 0);
+  const minDp = Math.ceil(total * 0.30);
+  amountInput.min = planSelect.value === 'dp' ? minDp : total;
+  amountInput.placeholder = planSelect.value === 'dp' ? `Minimal DP Rp ${minDp.toLocaleString('id-ID')}` : `Minimal lunas Rp ${total.toLocaleString('id-ID')}`;
+}
+planSelect.addEventListener('change', updatePaymentHint);
+document.getElementById('total_price').addEventListener('input', updatePaymentHint);
+updatePaymentHint();
 </script>
 @endsection

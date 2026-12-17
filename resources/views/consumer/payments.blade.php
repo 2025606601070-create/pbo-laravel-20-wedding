@@ -75,6 +75,21 @@
     </div>
   </div>
 
+  <div class="col-12">
+    <div class="card p-4">
+      <h5 class="serif mb-3">Status Pesanan & Pembatalan</h5>
+      <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Booking</th><th>Tanggal Acara</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+      @forelse($bookings as $booking)
+        <tr><td>#{{ $booking->id }} - {{ $booking->weddingPackage->name ?? 'Paket' }}</td><td>{{ optional($booking->event_date)->format('d/m/Y') }}</td><td>Rp {{ number_format($booking->total_price,0,',','.') }}</td><td><span class="badge text-bg-{{ $booking->status==='Lunas'?'success':($booking->status==='Dibatalkan'?'danger':'warning') }}">{{ $booking->status }}</span></td><td>
+        @if(!in_array($booking->status,['Lunas','Dibatalkan']))
+          <form method="POST" action="{{ route('user.bookings.cancel',$booking) }}" onsubmit="return confirm('Yakin ingin membatalkan pesanan ini?')">@csrf<button class="btn btn-sm btn-outline-danger">Batalkan</button></form>
+        @else <span class="muted small">—</span> @endif
+        </td></tr>
+      @empty<tr><td colspan="5" class="text-center muted">Belum ada pesanan.</td></tr>@endforelse
+      </tbody></table></div>
+    </div>
+  </div>
+
   <div class="col-lg-7">
     <div class="card p-4">
       <h5 class="serif mb-3">Riwayat Pembayaran</h5>
@@ -119,4 +134,15 @@
     </div>
   </div>
 </div>
+@if($celebratePayment ?? false)
+<div id="flower-celebration" aria-hidden="true"></div>
+<style>
+#flower-celebration{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999}
+.flower-petal{position:absolute;top:-40px;font-size:22px;animation:flower-fall linear forwards;filter:drop-shadow(0 2px 2px #0002)}
+@keyframes flower-fall{to{transform:translate3d(var(--drift),110vh,0) rotate(720deg);opacity:.2}}
+</style>
+<script>
+(()=>{const layer=document.getElementById('flower-celebration');const petals=['🌸','🌺','🌼','🌷','💮'];for(let i=0;i<65;i++){const el=document.createElement('span');el.className='flower-petal';el.textContent=petals[Math.floor(Math.random()*petals.length)];el.style.left=Math.random()*100+'%';el.style.setProperty('--drift',(Math.random()*220-110)+'px');el.style.animationDuration=(3+Math.random()*4)+'s';el.style.animationDelay=(Math.random()*2)+'s';layer.appendChild(el)}setTimeout(()=>layer.remove(),9000)})();
+</script>
+@endif
 @endsection

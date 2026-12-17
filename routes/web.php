@@ -22,6 +22,7 @@ Route::middleware('auth')->group(function(){
  Route::post('/my/bookings',[OrganizerController::class,'submitBooking'])->name('user.bookings.submit');
  Route::get('/my/payments',[OrganizerController::class,'userPayments'])->name('user.payments');
  Route::post('/my/payments',[OrganizerController::class,'submitPayment'])->name('user.payments.submit');
+ Route::post('/my/bookings/{booking}/cancel',[OrganizerController::class,'cancelBooking'])->name('user.bookings.cancel');
 
  // Route khusus admin
  Route::middleware('admin')->group(function(){

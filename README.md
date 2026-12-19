@@ -141,4 +141,4 @@ Jalankan `git add` dan `git commit` terpisah setelah setiap bagian benar-benar s
 
 Link repository: ** https://github.com/2025606601070-create/pbo-laravel-20-wedding.git **
 
-Link video YouTube: **[ISI URL VIDEO DEMONSTRASI]**
+Link video YouTube: ** https://youtu.be/m5kybUWUkjw?si=pxzfpCo6pLsUcdK5 **
